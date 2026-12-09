@@ -735,11 +735,12 @@ class CategoricalMatrix(MatrixBase):
 
         With ``copy=True`` (the default) the original matrix is left untouched,
         like ``DenseMatrix.astype`` and ``SparseMatrix.astype``. Only the dtype
-        differs, so the categories are shared and the indices are copied.
+        differs, so the indices and the categories are copied.
         """
         if copy:
             new = shallow_copy(self)
             new.indices = self.indices.copy()
+            new.categories = self.categories.copy()
             new.x_csc = None
             new.dtype = np.dtype(dtype)
             return new

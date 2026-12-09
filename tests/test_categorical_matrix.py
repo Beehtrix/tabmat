@@ -383,8 +383,18 @@ def test_astype_returns_a_copy():
     assert cat32 is not cat
     assert cat32.dtype == np.float32
     assert cat.dtype == np.float64
+
+    # The copy owns its data: changing it cannot change the original.
     np.testing.assert_array_equal(cat32.indices, cat.indices)
-    assert cat32.categories is cat.categories
+    np.testing.assert_array_equal(cat32.categories, cat.categories)
+    assert cat32.indices is not cat.indices
+    assert cat32.categories is not cat.categories
+    orig_indices = cat.indices.copy()
+    orig_categories = cat.categories.copy()
+    cat32.indices[0] = 2
+    cat32.categories[0] = 99
+    np.testing.assert_array_equal(cat.indices, orig_indices)
+    np.testing.assert_array_equal(cat.categories, orig_categories)
 
     # The original matrix keeps working with its own dtype.
     cat.sandwich(np.ones(4))
