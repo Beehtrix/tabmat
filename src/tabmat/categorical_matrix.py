@@ -165,6 +165,7 @@ This is `ext/split/sandwich_cat_dense`
 import importlib.util
 import re
 import warnings
+from copy import copy as shallow_copy
 
 import narwhals.stable.v2 as nw
 import numpy as np
@@ -730,7 +731,18 @@ class CategoricalMatrix(MatrixBase):
         return self._to_pandas_categorical()
 
     def astype(self, dtype, order="K", casting="unsafe", copy=True):
-        """Return CategoricalMatrix cast to new type."""
+        """Return CategoricalMatrix cast to new type.
+
+        With ``copy=True`` (the default) the original matrix is left untouched,
+        like ``DenseMatrix.astype`` and ``SparseMatrix.astype``. Only the dtype
+        differs, so the categories are shared and the indices are copied.
+        """
+        if copy:
+            new = shallow_copy(self)
+            new.indices = self.indices.copy()
+            new.x_csc = None
+            new.dtype = np.dtype(dtype)
+            return new
         self.dtype = np.dtype(dtype)
         return self
 

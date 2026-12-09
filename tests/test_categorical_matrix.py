@@ -9,7 +9,7 @@ import pyarrow
 import pytest
 import scipy.sparse as sps
 
-from tabmat import SparseMatrix
+from tabmat import DenseMatrix, SparseMatrix, SplitMatrix
 from tabmat.categorical_matrix import CategoricalMatrix, _extract_codes_and_categories
 
 
@@ -371,3 +371,42 @@ def test_vector_buffer_properties(drop_first, dtype, transform, restrict):
         cat.sandwich(transform(vec_n), rows=rows, cols=cols).toarray(),
         cat.sandwich(vec_n, rows=rows, cols=cols).toarray(),
     )
+
+
+def test_astype_returns_a_copy():
+    # Regression test for GH-571: astype used to change the dtype of the
+    # original matrix and return it, even with the default copy=True.
+    cat = CategoricalMatrix(np.array([0, 1, 2, 1]))
+
+    cat32 = cat.astype(np.float32)
+
+    assert cat32 is not cat
+    assert cat32.dtype == np.float32
+    assert cat.dtype == np.float64
+    np.testing.assert_array_equal(cat32.indices, cat.indices)
+    assert cat32.categories is cat.categories
+
+    # The original matrix keeps working with its own dtype.
+    cat.sandwich(np.ones(4))
+    cat32.sandwich(np.ones(4, dtype=np.float32))
+
+
+def test_astype_copy_false_casts_in_place():
+    cat = CategoricalMatrix(np.array([0, 1, 2, 1]))
+
+    assert cat.astype(np.float32, copy=False) is cat
+    assert cat.dtype == np.float32
+
+
+def test_split_astype_leaves_components_untouched():
+    # Regression test for GH-571: SplitMatrix.astype(copy=True) passed copy=True
+    # down to every component, but CategoricalMatrix ignored it.
+    cat = CategoricalMatrix(np.array([0, 1, 2, 1]))
+    split = SplitMatrix([DenseMatrix(np.ones((4, 1))), cat])
+
+    split32 = split.astype(np.float32)
+
+    assert [mat.dtype for mat in split32.matrices] == [np.float32, np.float32]
+    assert [mat.dtype for mat in split.matrices] == [np.float64, np.float64]
+    split.sandwich(np.ones(4))
+    split32.sandwich(np.ones(4, dtype=np.float32))
